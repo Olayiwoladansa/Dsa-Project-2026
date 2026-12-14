@@ -22,6 +22,15 @@ function requireWholeNumber(value, field, min) {
   return value;
 }
 
+function requireOwner(event, organizerId) {
+  if (event.organizerId !== organizerId) {
+    throw new DomainError(
+      'FORBIDDEN',
+      'You cannot modify another organizer\'s event'
+    );
+  }
+}
+
 export function createEventService(repository) {
   if (!repository) {
     throw new TypeError('An event repository is required');
@@ -49,12 +58,16 @@ export function createEventService(repository) {
       return repository.saveEvent(event);
     },
 
-    async addTier(eventId, { name, priceCents, capacity }) {
+    async addTier(eventId, data, organizerId) {
       const event = await repository.getEvent(eventId);
 
       if (!event) {
         throw new DomainError('NOT_FOUND', 'Event not found');
       }
+
+      requireOwner(event, organizerId);
+
+      const { name, priceCents, capacity } = data;
 
       const tier = {
         id: newId(),
@@ -73,12 +86,14 @@ export function createEventService(repository) {
       return tier;
     },
 
-    async publishEvent(eventId) {
+    async publishEvent(eventId, organizerId) {
       const event = await repository.getEvent(eventId);
 
       if (!event) {
         throw new DomainError('NOT_FOUND', 'Event not found');
       }
+
+      requireOwner(event, organizerId);
 
       const tiers = await repository.listTiersByEvent(eventId);
 
@@ -95,12 +110,14 @@ export function createEventService(repository) {
       return event;
     },
 
-    async unpublishEvent(eventId) {
+    async unpublishEvent(eventId, organizerId) {
       const event = await repository.getEvent(eventId);
 
       if (!event) {
         throw new DomainError('NOT_FOUND', 'Event not found');
       }
+
+      requireOwner(event, organizerId);
 
       event.status = 'draft';
       await repository.saveEvent(event);

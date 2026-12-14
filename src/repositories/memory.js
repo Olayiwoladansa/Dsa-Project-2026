@@ -1,18 +1,44 @@
 
 /**
- * Build 4: In-memory repository.
- *
- * This file is responsible only for storing and retrieving data.
+ * In-memory repository.
+ * Stores users, events, ticket tiers and bookings.
  * Business rules belong in the services and domain layer.
  */
 
 export function createMemoryRepository() {
+  const users = new Map();
+  const usersByEmail = new Map();
+
   const events = new Map();
   const tiers = new Map();
   const bookings = new Map();
   const bookingsByReference = new Map();
 
   return {
+    // Users
+    async saveUser(user) {
+      const existing = usersByEmail.get(user.email);
+
+      if (existing && existing.id !== user.id) {
+        const error = new Error('Email already exists');
+        error.code = 'SQLITE_CONSTRAINT_UNIQUE';
+        throw error;
+      }
+
+      users.set(user.id, user);
+      usersByEmail.set(user.email, user);
+
+      return user;
+    },
+
+    async getUserByEmail(email) {
+      return usersByEmail.get(email) ?? null;
+    },
+
+    async getUserById(userId) {
+      return users.get(userId) ?? null;
+    },
+
     // Events
     async saveEvent(event) {
       events.set(event.id, event);
@@ -60,6 +86,12 @@ export function createMemoryRepository() {
 
     async listBookings() {
       return [...bookings.values()];
+    },
+
+    async listBookingsByUser(userId) {
+      return [...bookings.values()].filter(
+        (booking) => booking.userId === userId
+      );
     },
   };
 }

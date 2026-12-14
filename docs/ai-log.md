@@ -70,3 +70,9 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **What I asked:** Help me build the browser-based event ticketing experience using HTML, CSS, JavaScript ES modules, and mock data. It needed event browsing, search, filtering, sorting, ticket selection, a checkout countdown, and mock payment.
 - **What came back:** A homepage, event details and checkout page, reusable DOM helper, mock API, sample events and ticket tiers, responsive styling, and automated frontend API tests.
 - **What was wrong (or "nothing"):** The initial homepage did not include the option to show only events with available seats. A checkbox and filter logic were added. Manual browser checks confirmed sold-out tiers were disabled, declined payments could be retried, and successful payments confirmed bookings. All 67 project tests passed.
+## Build 7
+
+### Prompt 1: Authentication, authorization and live frontend integration
+- **What I asked:** Help implement password hashing, signed JWT authentication, attendee/organizer/staff roles, booking privacy, and connect the browser pages to the API.
+- **What came back:** scrypt password hashing, HS256 token verification, authentication routes and services, role and ownership guards, SQLite user persistence, and frontend login, session, attendee tickets and organizer dashboard pages.
+- **What I changed or learned:** Added tests for invalid credentials, missing, edited and expired tokens, role restrictions and booking ownership. Kept the Build 6 mock API in `mockApi.js` for its tests while `api.js` now calls the real server. Access to another attendee's booking returns NOT_FOUND to avoid revealing whether it exists.

@@ -5,6 +5,17 @@ function ensureUser(database, userId) {
   ).run(userId);
 }
 
+function mapUser(row) {
+  if (!row) return null;
+
+  return {
+    id: row.id,
+    email: row.email,
+    passwordHash: row.password_hash,
+    role: row.role,
+  };
+}
+
 function mapEvent(row) {
   if (!row) return null;
 
@@ -60,6 +71,37 @@ export function createSqliteRepository(database) {
   }
 
   return {
+    // Users
+    async saveUser(user) {
+      database.prepare(`
+        INSERT INTO users (id, email, password_hash, role)
+        VALUES (?, ?, ?, ?)
+      `).run(
+        user.id,
+        user.email,
+        user.passwordHash,
+        user.role
+      );
+
+      return user;
+    },
+
+    async getUserByEmail(email) {
+      const row = database.prepare(
+        'SELECT * FROM users WHERE email = ?'
+      ).get(email);
+
+      return mapUser(row);
+    },
+
+    async getUserById(userId) {
+      const row = database.prepare(
+        'SELECT * FROM users WHERE id = ?'
+      ).get(userId);
+
+      return mapUser(row);
+    },
+
     // Events
     async saveEvent(event) {
       ensureUser(database, event.organizerId);
@@ -222,6 +264,14 @@ export function createSqliteRepository(database) {
       const rows = database.prepare(
         'SELECT * FROM bookings ORDER BY rowid'
       ).all();
+
+      return rows.map(mapBooking);
+    },
+
+    async listBookingsByUser(userId) {
+      const rows = database.prepare(
+        'SELECT * FROM bookings WHERE user_id = ? ORDER BY rowid'
+      ).all(userId);
 
       return rows.map(mapBooking);
     },

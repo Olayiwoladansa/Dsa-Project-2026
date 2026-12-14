@@ -5,6 +5,7 @@ import {
   pay,
 } from '../api.js';
 
+import { getUser, isLoggedIn } from '../session.js';
 import { el, formatMoney } from '../ui.js';
 
 const eventDetails = document.querySelector('#event-details');
@@ -23,9 +24,7 @@ let currentBooking;
 let countdownTimer;
 
 function showMessage(container, text, className = '') {
-  container.replaceChildren(
-    el('p', { className, text })
-  );
+  container.replaceChildren(el('p', { className, text }));
 }
 
 function formatDate(dateString) {
@@ -38,6 +37,8 @@ function formatDate(dateString) {
 function renderTier(tier) {
   const seatsLeft = tier.capacity - tier.sold;
   const soldOut = seatsLeft <= 0;
+  const user = getUser();
+  const canBook = isLoggedIn() && user?.role === 'attendee';
 
   const quantity = el('input', {
     id: `quantity-${tier.id}`,
@@ -45,7 +46,7 @@ function renderTier(tier) {
     min: '1',
     max: String(Math.min(10, seatsLeft)),
     value: '1',
-    disabled: soldOut,
+    disabled: soldOut || !canBook,
     required: true,
   });
 
@@ -56,14 +57,16 @@ function renderTier(tier) {
 
   const button = el('button', {
     type: 'button',
-    text: soldOut ? 'Sold out' : 'Book tickets',
-    disabled: soldOut,
+    text: soldOut
+      ? 'Sold out'
+      : !canBook
+        ? 'Login as attendee to book'
+        : 'Book tickets',
+    disabled: soldOut || !canBook,
     onClick: () => bookTier(tier.id, quantity.value),
   });
 
-  return el('article', {
-    className: 'event-card',
-  }, [
+  return el('article', { className: 'event-card' }, [
     el('h3', { text: tier.name }),
     el('p', { text: formatMoney(tier.priceCents) }),
     el('p', {
@@ -94,9 +97,7 @@ async function loadEvent() {
       el('p', { text: formatDate(currentEvent.startsAt) })
     );
 
-    ticketList.replaceChildren(
-      ...currentEvent.tiers.map(renderTier)
-    );
+    ticketList.replaceChildren(...currentEvent.tiers.map(renderTier));
 
     if (currentEvent.tiers.length === 0) {
       showMessage(ticketList, 'No ticket tiers are available.');
@@ -112,25 +113,25 @@ async function loadEvent() {
 }
 
 async function bookTier(tierId, quantityValue) {
-  const quantity = Number(quantityValue);
+  const user = getUser();
 
-  if (
-    !Number.isInteger(quantity) ||
-    quantity < 1 ||
-    quantity > 10
-  ) {
+  if (!isLoggedIn() || user?.role !== 'attendee') {
     showMessage(
       paymentMessage,
-      'Choose between 1 and 10 tickets.',
+      'Please login with an attendee account before booking.',
       'error'
     );
     return;
   }
 
-  const tier = currentEvent.tiers.find(
-    (item) => item.id === tierId
-  );
+  const quantity = Number(quantityValue);
 
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
+    showMessage(paymentMessage, 'Choose between 1 and 10 tickets.', 'error');
+    return;
+  }
+
+  const tier = currentEvent.tiers.find((item) => item.id === tierId);
   if (!tier) return;
 
   const seatsLeft = tier.capacity - tier.sold;
@@ -251,8 +252,8 @@ paymentForm.addEventListener('submit', async (event) => {
 
     clearInterval(countdownTimer);
     currentBooking = null;
-
     countdown.textContent = 'Paid';
+
     showMessage(
       paymentMessage,
       `Payment successful! Booking ${result.reference} is confirmed.`,
@@ -268,7 +269,6 @@ paymentForm.addEventListener('submit', async (event) => {
       error.message || 'Payment failed. Please try again.',
       'error'
     );
-
     payButton.disabled = false;
   }
 });

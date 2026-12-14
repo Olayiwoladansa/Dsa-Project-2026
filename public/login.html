@@ -1,0 +1,66 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login | Event Ticketing</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header>
+    <h1>Event Ticketing</h1>
+    <nav>
+      <a href="index.html">Browse Events</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <section class="form-section">
+      <h2 id="form-title">Login</h2>
+      <p id="form-description">Sign in to your account.</p>
+
+      <form id="auth-form">
+        <label for="email">Email address</label>
+        <input
+          id="email"
+          name="email"
+          type="email"
+          required
+          autocomplete="email"
+        >
+
+        <label for="password">Password</label>
+        <input
+          id="password"
+          name="password"
+          type="password"
+          required
+          minlength="8"
+          autocomplete="current-password"
+        >
+
+        <div id="role-field" hidden>
+          <label for="role">Account type</label>
+          <select id="role" name="role">
+            <option value="attendee">Attendee</option>
+            <option value="organizer">Organizer</option>
+            <option value="staff">Staff</option>
+          </select>
+        </div>
+
+        <button id="submit-button" type="submit">Login</button>
+      </form>
+
+      <p id="auth-message" role="alert" aria-live="polite"></p>
+
+      <p>
+        <span id="switch-text">Don't have an account?</span>
+        <button id="switch-mode" type="button">Sign up</button>
+      </p>
+    </section>
+  </main>
+
+  <script type="module" src="js/pages/login.js"></script>
+</body>
+</html>

@@ -6,7 +6,7 @@ import {
   listEvents,
   createBooking,
   pay,
-} from '../public/js/api.js';
+} from '../public/js/mockApi.js';
 
 describe('Build 6 frontend mock API', () => {
   it('shows only events with available seats when requested', async () => {

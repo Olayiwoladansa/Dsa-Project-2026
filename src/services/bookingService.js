@@ -18,6 +18,16 @@ export function createBookingService(repository, paymentGateway) {
     throw new TypeError('A repository and payment gateway are required');
   }
 
+  async function findOwnedBooking(reference, userId) {
+    const booking = await repository.getBookingByReference(reference);
+
+    if (!booking || booking.userId !== userId) {
+      throw new DomainError('NOT_FOUND', 'Booking not found');
+    }
+
+    return booking;
+  }
+
   return {
     async createBooking({ tierId, quantity, userId }) {
       const ownerId = requireUserId(userId);
@@ -55,8 +65,6 @@ export function createBookingService(repository, paymentGateway) {
         reference = referenceCode();
       } while (await repository.getBookingByReference(reference));
 
-      // SQLite repositories reserve seats atomically.
-      // Memory repositories retain the original behaviour for existing tests.
       let reservedTier;
 
       if (typeof repository.reserveSeats === 'function') {
@@ -108,30 +116,27 @@ export function createBookingService(repository, paymentGateway) {
       return booking;
     },
 
+    async getBooking({ reference, userId }) {
+      const ownerId = requireUserId(userId);
+      return findOwnedBooking(reference, ownerId);
+    },
+
+    async listBookings({ userId }) {
+      const ownerId = requireUserId(userId);
+
+      return repository.listBookingsByUser(ownerId);
+    },
+
     async payBooking({ reference, userId, outcome = 'approved' }) {
       const ownerId = requireUserId(userId);
-      const booking = await repository.getBookingByReference(reference);
-
-      if (!booking) {
-        throw new DomainError('NOT_FOUND', 'Booking not found');
-      }
-
-      if (booking.userId !== ownerId) {
-        throw new DomainError(
-          'FORBIDDEN',
-          "You cannot pay for another user's booking"
-        );
-      }
+      const booking = await findOwnedBooking(reference, ownerId);
 
       assertTransition(booking.status, 'paid');
 
       const payment = await paymentGateway.charge({ outcome });
 
       if (!payment.success) {
-        throw new DomainError(
-          payment.code,
-          payment.message
-        );
+        throw new DomainError(payment.code, payment.message);
       }
 
       booking.status = 'paid';
@@ -144,18 +149,7 @@ export function createBookingService(repository, paymentGateway) {
 
     async cancelBooking({ reference, userId }) {
       const ownerId = requireUserId(userId);
-      const booking = await repository.getBookingByReference(reference);
-
-      if (!booking) {
-        throw new DomainError('NOT_FOUND', 'Booking not found');
-      }
-
-      if (booking.userId !== ownerId) {
-        throw new DomainError(
-          'FORBIDDEN',
-          "You cannot cancel another user's booking"
-        );
-      }
+      const booking = await findOwnedBooking(reference, ownerId);
 
       assertTransition(booking.status, 'cancelled');
 

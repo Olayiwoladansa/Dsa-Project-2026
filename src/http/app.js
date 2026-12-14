@@ -36,10 +36,7 @@ function sendJson(response, status, body) {
 
 function sendError(response, status, code, message) {
   sendJson(response, status, {
-    error: {
-      code,
-      message,
-    },
+    error: { code, message },
   });
 }
 
@@ -48,8 +45,11 @@ function statusForError(error) {
     INVALID_JSON: 400,
     INVALID_PATH: 400,
     VALIDATION: 400,
+    UNAUTHENTICATED: 401,
+    INVALID_CREDENTIALS: 401,
     FORBIDDEN: 403,
     NOT_FOUND: 404,
+    EMAIL_TAKEN: 409,
     SOLD_OUT: 409,
     INVALID_STATE: 409,
     INVALID_TRANSITION: 409,
@@ -90,28 +90,17 @@ async function readJsonBody(request) {
   }
 }
 
-async function servePublicFile(
-  response,
-  pathname,
-  publicDirectory,
-  method
-) {
+async function servePublicFile(response, pathname, publicDirectory, method) {
   let decodedPath;
 
   try {
     decodedPath = decodeURIComponent(pathname);
   } catch {
-    sendError(
-      response,
-      400,
-      'INVALID_PATH',
-      'The request path is invalid'
-    );
+    sendError(response, 400, 'INVALID_PATH', 'The request path is invalid');
     return;
   }
 
   const root = resolve(publicDirectory);
-
   const requestedPath = resolve(
     root,
     `.${decodedPath === '/' ? '/index.html' : decodedPath}`
@@ -170,12 +159,7 @@ async function servePublicFile(
       if (response.headersSent) {
         response.destroy();
       } else {
-        sendError(
-          response,
-          500,
-          'INTERNAL_ERROR',
-          'An unexpected error occurred'
-        );
+        sendError(response, 500, 'INTERNAL_ERROR', 'An unexpected error occurred');
       }
     });
 
@@ -194,24 +178,29 @@ export function createAppServer({
   router,
   repository,
   paymentGateway,
+  tokenSecret = process.env.JWT_SECRET,
   publicDirectory = DEFAULT_PUBLIC_DIRECTORY,
 } = {}) {
-  // Pass the supplied repository and payment gateway into the API.
   const apiRouter = createApiRouter({
     repository,
     paymentGateway,
+    tokenSecret,
   });
 
   const appRouter = router ?? new Router();
 
-  // Register all API routes, including event unpublishing.
   const apiRoutes = [
+    ['POST', '/api/auth/signup'],
+    ['POST', '/api/auth/login'],
+    ['GET', '/api/auth/me'],
     ['POST', '/api/events'],
     ['POST', '/api/events/:id/tiers'],
     ['POST', '/api/events/:id/publish'],
     ['POST', '/api/events/:id/unpublish'],
     ['GET', '/api/events'],
     ['POST', '/api/bookings'],
+    ['GET', '/api/bookings'],
+    ['GET', '/api/bookings/:reference'],
     ['POST', '/api/bookings/:reference/pay'],
     ['POST', '/api/bookings/:reference/cancel'],
   ];
@@ -229,9 +218,7 @@ export function createAppServer({
   if (!appRouter.match('GET', '/health')) {
     appRouter.get('/health', () => ({
       status: 200,
-      body: {
-        status: 'ok',
-      },
+      body: { status: 'ok' },
     }));
   }
 
@@ -262,12 +249,7 @@ export function createAppServer({
         url.pathname === '/api' ||
         url.pathname.startsWith('/api/')
       ) {
-        sendError(
-          response,
-          404,
-          'NOT_FOUND',
-          'API route not found'
-        );
+        sendError(response, 404, 'NOT_FOUND', 'API route not found');
       } else if (
         request.method === 'GET' ||
         request.method === 'HEAD'
@@ -279,12 +261,7 @@ export function createAppServer({
           request.method
         );
       } else {
-        sendError(
-          response,
-          404,
-          'NOT_FOUND',
-          'Route not found'
-        );
+        sendError(response, 404, 'NOT_FOUND', 'Route not found');
       }
     } catch (error) {
       if (response.headersSent) {
@@ -302,12 +279,7 @@ export function createAppServer({
         return;
       }
 
-      sendError(
-        response,
-        500,
-        'INTERNAL_ERROR',
-        'An unexpected error occurred'
-      );
+      sendError(response, 500, 'INTERNAL_ERROR', 'An unexpected error occurred');
     }
   });
 }
